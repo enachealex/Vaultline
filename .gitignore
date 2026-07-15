@@ -1,0 +1,19 @@
+node_modules/
+dist/
+.env
+*.log
+.DS_Store
+client/dist/
+server/dist/
+server/prisma/dev.db
+server/prisma/dev.db-journal
+
+# Env files (keep .env.example tracked)
+.env.*
+!.env.example
+server/.env
+server/.env.*
+
+# Local SQLite / Prisma DBs
+*.db
+*.db-journal

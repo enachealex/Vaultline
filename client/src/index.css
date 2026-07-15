@@ -1,0 +1,84 @@
+@import "tailwindcss";
+
+@theme {
+  --color-jira-blue: #0052cc;
+  --color-jira-blue-dark: #0747a6;
+  --color-jira-blue-light: #deebff;
+  --color-jira-gray-50: #f4f5f7;
+  --color-jira-gray-100: #ebecf0;
+  --color-jira-gray-200: #dfe1e6;
+  --color-jira-gray-500: #6b778c;
+  --color-jira-gray-700: #42526e;
+  --color-jira-gray-900: #172b4d;
+}
+
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, sans-serif;
+  background: var(--color-jira-gray-50);
+  color: var(--color-jira-gray-900);
+}
+
+.prose-jira p {
+  margin: 0.5em 0;
+}
+
+.prose-jira p:first-child {
+  margin-top: 0;
+}
+
+.prose-jira p:last-child {
+  margin-bottom: 0;
+}
+
+.prose-jira h1 {
+  font-size: 1.5rem;
+  font-weight: 600;
+  margin: 0.75em 0 0.5em;
+}
+
+.prose-jira h2 {
+  font-size: 1.25rem;
+  font-weight: 600;
+  margin: 0.75em 0 0.5em;
+}
+
+.prose-jira h3 {
+  font-size: 1.1rem;
+  font-weight: 600;
+  margin: 0.75em 0 0.5em;
+}
+
+.prose-jira ul,
+.prose-jira ol {
+  margin: 0.5em 0;
+  padding-left: 1.5em;
+}
+
+.prose-jira ul {
+  list-style-type: disc;
+}
+
+.prose-jira ol {
+  list-style-type: decimal;
+}
+
+.prose-jira li {
+  margin: 0.25em 0;
+  display: list-item;
+}
+
+.prose-jira blockquote {
+  margin: 0.5em 0;
+  padding-left: 1em;
+  border-left: 3px solid var(--color-jira-gray-200);
+  color: var(--color-jira-gray-700);
+}
+
+.prose-jira .is-editor-empty:first-child::before {
+  color: var(--color-jira-gray-500);
+  content: attr(data-placeholder);
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
