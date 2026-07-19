@@ -97,7 +97,12 @@ External apps can submit feedback or bug reports with an API key (no user JWT). 
 
 **Auth:** send the integration key as `X-API-Key`, or as `Authorization: Bearer <api-key>`.
 
-**Seeded DEMO key:** `dev-api-key-demo` (app name `Vaultline Demo`, project `DEMO`)
+**Seeded API keys** (both target project `DEMO`):
+
+| App name | API key |
+|----------|---------|
+| `Vaultline Demo` | `dev-api-key-demo` |
+| `Vaultline` | `vl_f2d8905a03bfec805ba5a360510ac71854734ee2ffc8fc0e` |
 
 **Request body:**
 
@@ -128,11 +133,11 @@ curl -s -X POST http://localhost:4000/api/v1/feedback \
 ```bash
 curl -s -X POST http://localhost:4000/api/v1/reports \
   -H "Content-Type: application/json" \
-  -H "X-API-Key: dev-api-key-demo" \
+  -H "X-API-Key: vl_f2d8905a03bfec805ba5a360510ac71854734ee2ffc8fc0e" \
   -d "{\"username\":\"jane_doe\",\"email\":\"jane@example.com\",\"message\":\"The save button doesn't work on mobile.\",\"title\":\"Save broken on mobile\"}"
 ```
 
-Successful responses return `201` with `{ "issue": { "key", "id", "summary", ... } }`.
+Successful responses return `201` with `{ "issue": { "key", "id", "summary", ... } }`. Issue summaries include the submitting app name, e.g. `[Vaultline] Report: Save broken on mobile`.
 
 To add another integration, insert an `ApiClient` row (`name`, `apiKey`, `projectId`, `active`) pointing at the target project. The project must have active **Task** and **Bug** issue types.
 
