@@ -10,7 +10,9 @@
     "start": "node dist/index.js",
     "db:generate": "prisma generate",
     "db:migrate": "prisma migrate dev",
+    "db:migrate:deploy": "prisma migrate deploy",
     "db:seed": "tsx prisma/seed.ts",
+    "db:ensure-api-clients": "tsx prisma/ensure-api-clients.ts",
     "test": "vitest run"
   },
   "dependencies": {

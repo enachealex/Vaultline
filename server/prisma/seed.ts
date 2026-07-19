@@ -2,9 +2,7 @@ import { BoardType } from '@prisma/client';
 import { prisma } from '../src/lib/prisma.js';
 import { hashPassword } from '../src/lib/auth.js';
 import { createDefaultWorkflow } from '../src/services/workflow.js';
-
-const DEMO_API_KEY = 'dev-api-key-demo';
-const VAULTLINE_API_KEY = 'vl_f2d8905a03bfec805ba5a360510ac71854734ee2ffc8fc0e';
+import { API_CLIENTS } from './apiKeys.js';
 
 async function main() {
   const passwordHash = await hashPassword('password123');
@@ -172,33 +170,25 @@ async function main() {
     create: { projectId: project.id, userId: system.id, role: 'member' },
   });
 
-  await prisma.apiClient.upsert({
-    where: { apiKey: DEMO_API_KEY },
-    update: { name: 'Vaultline Demo', projectId: project.id, active: true },
-    create: {
-      name: 'Vaultline Demo',
-      apiKey: DEMO_API_KEY,
-      projectId: project.id,
-      active: true,
-    },
-  });
-
-  await prisma.apiClient.upsert({
-    where: { apiKey: VAULTLINE_API_KEY },
-    update: { name: 'Vaultline', projectId: project.id, active: true },
-    create: {
-      name: 'Vaultline',
-      apiKey: VAULTLINE_API_KEY,
-      projectId: project.id,
-      active: true,
-    },
-  });
+  for (const client of API_CLIENTS) {
+    await prisma.apiClient.upsert({
+      where: { apiKey: client.apiKey },
+      update: { name: client.name, projectId: project.id, active: true },
+      create: {
+        name: client.name,
+        apiKey: client.apiKey,
+        projectId: project.id,
+        active: true,
+      },
+    });
+  }
 
   console.log('Seed complete.');
   console.log('Demo login: demo@vaultline.com / password123');
   console.log('Admin login: admin@vaultline.com / password123');
-  console.log(`DEMO API key (X-API-Key): ${DEMO_API_KEY}`);
-  console.log(`Vaultline API key (X-API-Key): ${VAULTLINE_API_KEY}`);
+  for (const client of API_CLIENTS) {
+    console.log(`${client.name} API key (X-API-Key): ${client.apiKey}`);
+  }
 }
 
 main()

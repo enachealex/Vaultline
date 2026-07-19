@@ -104,6 +104,48 @@ External apps can submit feedback or bug reports with an API key (no user JWT). 
 | `Vaultline Demo` | `dev-api-key-demo` |
 | `Vaultline` | `vl_f2d8905a03bfec805ba5a360510ac71854734ee2ffc8fc0e` |
 
+Keys only exist in the database after seed / ensure. Putting a key in a client app is not enough — Vaultline must have a matching active `ApiClient` row.
+
+### Activate keys on an existing (production) host
+
+On the Vaultline server (the process bound to port 4100), with `DATABASE_URL` set:
+
+```bash
+# Apply ApiClient schema if needed, then upsert keys onto project DEMO
+npm run db:migrate:deploy
+npm run db:ensure-api-clients
+```
+
+Or, without the script, upsert via SQL (Postgres):
+
+```sql
+INSERT INTO "ApiClient" (id, name, "apiKey", "projectId", active, "createdAt")
+SELECT
+  'api_client_vaultline_001',
+  'Vaultline',
+  'vl_f2d8905a03bfec805ba5a360510ac71854734ee2ffc8fc0e',
+  p.id,
+  true,
+  NOW()
+FROM "Project" p
+WHERE p.key = 'DEMO'
+ON CONFLICT ("apiKey") DO UPDATE
+SET name = EXCLUDED.name,
+    "projectId" = EXCLUDED."projectId",
+    active = true;
+```
+
+Verify:
+
+```bash
+curl -s -X POST http://127.0.0.1:4100/api/v1/feedback \
+  -H "Content-Type: application/json" \
+  -H "X-API-Key: vl_f2d8905a03bfec805ba5a360510ac71854734ee2ffc8fc0e" \
+  -d '{"username":"probe","email":"probe@example.com","message":"key check","title":"probe"}'
+```
+
+Expect `201` with an issue payload. `401 Invalid or inactive API key` means the row is still missing/inactive.
+
 **Request body:**
 
 ```json
