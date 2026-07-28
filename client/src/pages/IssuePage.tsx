@@ -4,13 +4,13 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../lib/api';
 import { Issue, Priority, ProjectDetail } from '../types';
 import { Button } from '../components/ui/Button';
-import { Avatar } from '../components/ui/Avatar';
 import { Textarea, Input } from '../components/ui/Input';
 import { normalizeEditorHtml } from '../lib/richText';
 import { RichTextEditor } from '../components/issues/RichTextEditor';
 import { RichTextContent } from '../components/issues/RichTextContent';
 import { IssueMetadataBlock } from '../components/issues/IssueMetadataBlock';
 import { IssueSidebar } from '../components/issues/IssueSidebar';
+import { CommentItem } from '../components/issues/CommentItem';
 
 export function IssuePage() {
   const { key } = useParams<{ key: string }>();
@@ -69,15 +69,37 @@ export function IssuePage() {
   }
 
   const currentSummary = summary || issue.summary;
-  const currentDescription = description || issue.description;
+  const currentDescription = isEditingDescription
+    ? description
+    : description || issue.description;
+  const descriptionChanged =
+    normalizeEditorHtml(currentDescription) !== (issue.description || '');
 
-  const handleDescriptionBlur = (html: string) => {
-    const normalized = normalizeEditorHtml(html);
-    if (normalized !== issue.description) {
-      updateMutation.mutate({ description: normalized });
-    } else {
-      setDescription('');
+  const startEditingDescription = () => {
+    setDescription(issue.description || '');
+    setIsEditingDescription(true);
+  };
+
+  const cancelEditingDescription = () => {
+    setDescription('');
+    setIsEditingDescription(false);
+  };
+
+  const saveDescription = () => {
+    const normalized = normalizeEditorHtml(description);
+    if (normalized !== (issue.description || '')) {
+      updateMutation.mutate(
+        { description: normalized },
+        {
+          onSuccess: () => {
+            setDescription('');
+            setIsEditingDescription(false);
+          },
+        },
+      );
+      return;
     }
+    setDescription('');
     setIsEditingDescription(false);
   };
 
@@ -91,7 +113,7 @@ export function IssuePage() {
   };
 
   return (
-    <div className="flex min-h-full bg-white">
+    <div className="flex min-h-full bg-jira-surface">
       <div className="min-w-0 flex-1 p-6">
         <div className="mb-2 flex items-center gap-2 text-sm">
           {projectId && (
@@ -123,7 +145,7 @@ export function IssuePage() {
             variant={isEditMode ? 'primary' : 'secondary'}
             onClick={() => {
               setIsEditMode((v) => !v);
-              setIsEditingDescription(false);
+              cancelEditingDescription();
             }}
           >
             {isEditMode ? 'Done' : 'Edit'}
@@ -153,19 +175,37 @@ export function IssuePage() {
         <div className="mb-8">
           <h3 className="mb-2 text-sm font-semibold uppercase text-jira-gray-500">Description</h3>
           {isEditingDescription ? (
-            <RichTextEditor
-              value={currentDescription}
-              onChange={setDescription}
-              onBlur={handleDescriptionBlur}
-              minHeight="240px"
-              autoFocus
-            />
+            <div>
+              <RichTextEditor
+                value={description}
+                onChange={setDescription}
+                minHeight="240px"
+                autoFocus
+              />
+              <div className="mt-2 flex items-center gap-2">
+                <Button
+                  size="sm"
+                  onClick={saveDescription}
+                  disabled={!descriptionChanged || updateMutation.isPending}
+                >
+                  {updateMutation.isPending ? 'Saving...' : 'Save'}
+                </Button>
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={cancelEditingDescription}
+                  disabled={updateMutation.isPending}
+                >
+                  Cancel
+                </Button>
+              </div>
+            </div>
           ) : (
             <div
               role="button"
               tabIndex={0}
-              onClick={() => setIsEditingDescription(true)}
-              onKeyDown={(e) => e.key === 'Enter' && setIsEditingDescription(true)}
+              onClick={startEditingDescription}
+              onKeyDown={(e) => e.key === 'Enter' && startEditingDescription()}
               className="min-h-[120px] cursor-text rounded border border-transparent px-3 py-2 hover:border-jira-gray-200 hover:bg-jira-gray-50"
             >
               <RichTextContent html={currentDescription} />
@@ -173,7 +213,7 @@ export function IssuePage() {
           )}
         </div>
 
-        <div className="rounded-lg border border-jira-gray-200 bg-white p-4">
+        <div className="rounded-lg border border-jira-gray-200 bg-jira-surface p-4">
           <h3 className="mb-4 text-sm font-semibold uppercase text-jira-gray-500">Activity</h3>
           <div className="mb-4 border-b border-jira-gray-200 pb-2">
             <span className="text-sm font-medium text-jira-blue">Comments</span>
@@ -183,16 +223,7 @@ export function IssuePage() {
               <p className="text-sm text-jira-gray-500">No comments yet.</p>
             ) : (
               issue.comments.map((c) => (
-                <div key={c.id} className="rounded border border-jira-gray-200 p-3">
-                  <div className="mb-1 flex items-center gap-2">
-                    <Avatar name={c.user.name} size="sm" />
-                    <span className="text-sm font-medium">{c.user.name}</span>
-                    <span className="text-xs text-jira-gray-500">
-                      {new Date(c.createdAt).toLocaleString()}
-                    </span>
-                  </div>
-                  <p className="text-sm whitespace-pre-wrap">{c.body}</p>
-                </div>
+                <CommentItem key={c.id} comment={c} issueKey={issue.key} />
               ))
             )}
           </div>
@@ -219,6 +250,7 @@ export function IssuePage() {
         isEditMode={isEditMode}
         members={members}
         onAssigneeChange={(assigneeId) => updateMutation.mutate({ assigneeId })}
+        isAssigning={updateMutation.isPending}
       />
     </div>
   );

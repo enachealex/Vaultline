@@ -6,49 +6,48 @@ A self-hosted, Jira-inspired issue tracking platform with projects, custom workf
 
 - **URL / subdomain:** https://vaultline.thejumpvault.com
 - Set `CLIENT_URL=https://vaultline.thejumpvault.com` in production so CORS allows the hosted SPA.
+- Set `APP_URL=https://vaultline.thejumpvault.com` so invitation links use the production subdomain.
+- Configure the SMTP variables described below before inviting production users.
+- For PostgreSQL, run `npm run db:generate:postgresql` and `npm run db:push:postgresql` before seeding and building.
 
 ## Stack
 
 - **Frontend:** React + TypeScript + Vite + Tailwind CSS + TanStack Query + @dnd-kit
 - **Backend:** Node.js + Express + TypeScript + Prisma
-- **Database:** PostgreSQL 16
+- **Database:** SQLite for local development; PostgreSQL 16 in production
 
 ## Prerequisites
 
 - Node.js 20+
-- Docker (for PostgreSQL)
+- Docker (optional, for a local PostgreSQL instance)
 
 ## Quick start
 
-### 1. Start PostgreSQL
-
-```bash
-docker compose up -d
-```
-
-### 2. Configure environment
+### 1. Configure environment
 
 ```bash
 cp .env.example server/.env
 ```
 
-Default `DATABASE_URL`: `postgresql://jira:jira@localhost:5432/vaultline`
+Default `DATABASE_URL`: `file:./dev.db`
 
-### 3. Install dependencies
+### 2. Install dependencies
 
 ```bash
 npm install
 ```
 
-### 4. Run migrations and seed
+### 3. Sync the local schema and seed
 
 ```bash
 npm run db:generate
-npm run db:migrate
+npm run db:push
 npm run db:seed
 ```
 
-### 5. Start dev servers
+`db:push` applies additive Prisma schema changes to an existing local database without deleting its data.
+
+### 4. Start dev servers
 
 ```bash
 npm run dev
@@ -57,16 +56,38 @@ npm run dev
 - Frontend: http://localhost:5173
 - API: http://localhost:4000
 
-## Demo accounts
+## Seeded accounts
 
-| Email | Password |
-|-------|----------|
-| demo@vaultline.com | password123 |
-| admin@vaultline.com | password123 |
+| Email | Default local password | Access |
+|-------|------------------------|--------|
+| demo@vaultline.com | password123 | Regular demo user |
+| admin@vaultline.com | password123 | System administrator |
+
+Set `SEED_ADMIN_PASSWORD` before the first production seed to replace the default administrator password. Re-running the seed promotes an existing `admin@vaultline.com` to system administrator without overwriting its password. Demo and system/integration users are explicitly kept non-admin.
+
+## Account provisioning and welcome email
+
+Vaultline has no public registration route or sign-up page. A system administrator opens **Users**, creates the account, and optionally assigns its first project and project role. The account remains inactive until the invited user follows a 72-hour, single-use link and sets a password.
+
+Invitation tokens are random, stored only as SHA-256 hashes, and invalidated when accepted or replaced. Passwords are never sent by email.
+
+Configure email delivery in `server/.env`:
+
+```dotenv
+APP_URL="https://vaultline.thejumpvault.com"
+SMTP_HOST="smtp.example.com"
+SMTP_PORT=587
+SMTP_SECURE=false
+SMTP_USER="smtp-user"
+SMTP_PASSWORD=""
+SMTP_FROM="Vaultline <no-reply@thejumpvault.com>"
+```
+
+`SMTP_USER` and `SMTP_PASSWORD` can both be blank for a trusted relay. If SMTP is unavailable outside production, the admin-only create/invite response includes a preview link and the Users page makes it copyable. Preview links are never returned when `NODE_ENV=production`; configure SMTP and use **Send new invite** instead.
 
 ## Features
 
-- User registration and JWT authentication
+- Administrator-provisioned users, invitation-based password setup, and JWT login
 - Projects with auto-generated workflows, issue types, and boards
 - Issues with keys (`DEMO-1`), priorities, assignees, and comments
 - Custom issue types per project
@@ -79,7 +100,8 @@ npm run dev
 
 | Area | Routes |
 |------|--------|
-| Auth | `POST /auth/register`, `POST /auth/login`, `GET /auth/me` |
+| Auth | `POST /auth/login`, `GET /auth/me`, `POST /auth/validate-invite`, `POST /auth/accept-invite` |
+| System admin | `GET/POST /api/admin/users`, `POST /api/admin/users/:id/invite` |
 | Projects | `GET/POST /api/projects`, `GET/PATCH /api/projects/:id` |
 | Issues | `GET/POST /api/projects/:id/issues`, `GET/PATCH /api/issues/:key` |
 | Boards | `GET /api/projects/:id/boards/:boardId` |
@@ -141,6 +163,8 @@ To add another integration, insert an `ApiClient` row (`name`, `apiKey`, `projec
 | Command | Description |
 |---------|-------------|
 | `npm run dev` | Start client + server |
+| `npm run db:push` | Apply the local SQLite schema without resetting data |
+| `npm run db:push:postgresql` | Apply the production PostgreSQL schema |
 | `npm run db:migrate` | Run Prisma migrations |
 | `npm run db:seed` | Seed demo data |
 | `npm run test` | Run server tests |

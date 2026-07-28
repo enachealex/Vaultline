@@ -29,7 +29,7 @@ export function Modal({ open, onClose, title, children, footer, size = 'md' }: M
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className={`relative z-10 flex max-h-[90vh] w-full flex-col rounded-lg bg-white shadow-xl ${sizeClasses[size]}`}>
+      <div className={`relative z-10 flex max-h-[90vh] w-full flex-col rounded-lg bg-jira-surface shadow-xl ${sizeClasses[size]}`}>
         <div className="flex shrink-0 items-center justify-between border-b border-jira-gray-200 px-4 py-3">
           <h2 className="text-lg font-semibold text-jira-gray-900">{title}</h2>
           <Button variant="ghost" size="sm" onClick={onClose}>

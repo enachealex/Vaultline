@@ -26,17 +26,35 @@ enum BoardType {
 }
 
 model User {
-  id           String          @id @default(cuid())
-  email        String          @unique
-  name         String
-  passwordHash String
-  avatarUrl    String?
-  createdAt    DateTime        @default(now())
-  updatedAt    DateTime        @updatedAt
-  memberships  ProjectMember[]
-  reportedIssues Issue[]       @relation("Reporter")
-  assignedIssues Issue[]       @relation("Assignee")
-  comments     Comment[]
+  id            String          @id @default(cuid())
+  email         String          @unique
+  name          String
+  passwordHash  String?
+  avatarUrl     String?
+  isActive      Boolean         @default(true)
+  isSystemAdmin Boolean         @default(false)
+  createdAt     DateTime        @default(now())
+  updatedAt     DateTime        @updatedAt
+  memberships   ProjectMember[]
+  invitations   Invitation[]
+  reportedIssues Issue[]        @relation("Reporter")
+  assignedIssues Issue[]        @relation("Assignee")
+  comments      Comment[]
+  commentReactions CommentReaction[]
+  commentReads  CommentRead[]
+}
+
+model Invitation {
+  id         String    @id @default(cuid())
+  userId     String
+  tokenHash  String    @unique
+  expiresAt  DateTime
+  acceptedAt DateTime?
+  revokedAt  DateTime?
+  createdAt  DateTime  @default(now())
+  user       User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
 }
 
 model Project {
@@ -164,14 +182,41 @@ model Issue {
 }
 
 model Comment {
-  id        String   @id @default(cuid())
+  id        String            @id @default(cuid())
   issueId   String
   userId    String
   body      String
+  createdAt DateTime          @default(now())
+  updatedAt DateTime          @updatedAt
+  issue     Issue             @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  user      User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  reactions CommentReaction[]
+  reads     CommentRead[]
+}
+
+model CommentReaction {
+  id        String   @id @default(cuid())
+  commentId String
+  userId    String
+  emoji     String
   createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-  issue     Issue    @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  comment   Comment  @relation(fields: [commentId], references: [id], onDelete: Cascade)
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId, emoji])
+  @@index([commentId])
+}
+
+model CommentRead {
+  id        String   @id @default(cuid())
+  commentId String
+  userId    String
+  readAt    DateTime @default(now())
+  comment   Comment  @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([commentId, userId])
+  @@index([commentId])
 }
 
 model Board {

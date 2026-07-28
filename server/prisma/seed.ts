@@ -6,35 +6,43 @@ import { createDefaultWorkflow } from '../src/services/workflow.js';
 const DEMO_API_KEY = 'dev-api-key-demo';
 
 async function main() {
-  const passwordHash = await hashPassword('password123');
+  const demoPasswordHash = await hashPassword('password123');
+  const adminPassword = process.env.SEED_ADMIN_PASSWORD || 'password123';
+  const adminPasswordHash = await hashPassword(adminPassword);
 
   const demo = await prisma.user.upsert({
     where: { email: 'demo@vaultline.com' },
-    update: {},
+    update: { isActive: true, isSystemAdmin: false },
     create: {
       email: 'demo@vaultline.com',
       name: 'Demo User',
-      passwordHash,
+      passwordHash: demoPasswordHash,
+      isActive: true,
+      isSystemAdmin: false,
     },
   });
 
   const admin = await prisma.user.upsert({
     where: { email: 'admin@vaultline.com' },
-    update: {},
+    update: { isActive: true, isSystemAdmin: true },
     create: {
       email: 'admin@vaultline.com',
       name: 'Admin User',
-      passwordHash,
+      passwordHash: adminPasswordHash,
+      isActive: true,
+      isSystemAdmin: true,
     },
   });
 
   const system = await prisma.user.upsert({
     where: { email: 'system@vaultline.com' },
-    update: {},
+    update: { passwordHash: null, isActive: false, isSystemAdmin: false },
     create: {
       email: 'system@vaultline.com',
       name: 'System',
-      passwordHash: await hashPassword('system-bot-not-for-login'),
+      passwordHash: null,
+      isActive: false,
+      isSystemAdmin: false,
     },
   });
 
@@ -184,7 +192,11 @@ async function main() {
 
   console.log('Seed complete.');
   console.log('Demo login: demo@vaultline.com / password123');
-  console.log('Admin login: admin@vaultline.com / password123');
+  console.log(
+    process.env.SEED_ADMIN_PASSWORD
+      ? 'Admin login: admin@vaultline.com / value from SEED_ADMIN_PASSWORD'
+      : 'Admin login: admin@vaultline.com / password123'
+  );
   console.log(`DEMO API key (X-API-Key): ${DEMO_API_KEY}`);
 }
 

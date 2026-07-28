@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
-import { Issue, Priority, ProjectDetail } from '../../types';
+import { Issue, Priority, Project, ProjectDetail } from '../../types';
 import { useAuth } from '../../context/AuthContext';
 import { normalizeEditorHtml } from '../../lib/richText';
 import { Modal } from '../ui/Modal';
@@ -12,7 +12,8 @@ import { RichTextEditor } from './RichTextEditor';
 interface CreateIssueModalProps {
   open: boolean;
   onClose: () => void;
-  projectId: string;
+  /** Preferred project when the modal opens (e.g. from URL). Falls back to first project. */
+  defaultProjectId?: string;
   defaultStatusId?: string;
   onCreated?: (issue: Issue) => void;
 }
@@ -20,25 +21,49 @@ interface CreateIssueModalProps {
 export function CreateIssueModal({
   open,
   onClose,
-  projectId,
+  defaultProjectId,
   defaultStatusId,
   onCreated,
 }: CreateIssueModalProps) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
 
+  const [selectedProjectId, setSelectedProjectId] = useState('');
   const [summary, setSummary] = useState('');
   const [description, setDescription] = useState('');
   const [issueTypeId, setIssueTypeId] = useState('');
   const [priority, setPriority] = useState<Priority>('medium');
-  const [assigneeMode, setAssigneeMode] = useState<'automatic' | 'me' | 'member'>('automatic');
   const [assigneeId, setAssigneeId] = useState('');
+  const [targetVersion, setTargetVersion] = useState('');
   const [createAnother, setCreateAnother] = useState(false);
 
+  const { data: projectsData } = useQuery({
+    queryKey: ['projects'],
+    queryFn: () => api<{ projects: Project[] }>('/api/projects'),
+    enabled: open,
+  });
+
+  const projects = projectsData?.projects ?? [];
+
+  useEffect(() => {
+    if (!open) {
+      setSelectedProjectId('');
+      return;
+    }
+    if (projects.length === 0) return;
+    setSelectedProjectId((current) => {
+      if (current && projects.some((p) => p.id === current)) return current;
+      if (defaultProjectId && projects.some((p) => p.id === defaultProjectId)) {
+        return defaultProjectId;
+      }
+      return projects[0].id;
+    });
+  }, [open, projects, defaultProjectId]);
+
   const { data: projectData } = useQuery({
-    queryKey: ['project', projectId],
-    queryFn: () => api<{ project: ProjectDetail }>(`/api/projects/${projectId}`),
-    enabled: open && !!projectId,
+    queryKey: ['project', selectedProjectId],
+    queryFn: () => api<{ project: ProjectDetail }>(`/api/projects/${selectedProjectId}`),
+    enabled: open && !!selectedProjectId,
   });
 
   const project = projectData?.project;
@@ -49,18 +74,28 @@ export function CreateIssueModal({
 
   useEffect(() => {
     if (!open || issueTypes.length === 0) return;
-    setIssueTypeId((current) => current || issueTypes[0].id);
-  }, [open, issueTypes]);
+    setIssueTypeId((current) =>
+      issueTypes.some((t) => t.id === current) ? current : issueTypes[0].id,
+    );
+  }, [open, issueTypes, selectedProjectId]);
 
-  const resetForm = () => {
+  const resetForm = (nextIssueTypes = issueTypes) => {
     setSummary('');
     setDescription('');
     setPriority('medium');
-    setAssigneeMode('automatic');
     setAssigneeId('');
-    if (issueTypes.length > 0) {
-      setIssueTypeId(issueTypes[0].id);
+    setTargetVersion('');
+    if (nextIssueTypes.length > 0) {
+      setIssueTypeId(nextIssueTypes[0].id);
+    } else {
+      setIssueTypeId('');
     }
+  };
+
+  const handleProjectChange = (nextProjectId: string) => {
+    setSelectedProjectId(nextProjectId);
+    setIssueTypeId('');
+    setAssigneeId('');
   };
 
   const createMutation = useMutation({
@@ -72,12 +107,12 @@ export function CreateIssueModal({
       assigneeId: string | null;
       statusId?: string;
     }) =>
-      api<{ issue: Issue }>(`/api/projects/${projectId}/issues`, {
+      api<{ issue: Issue }>(`/api/projects/${selectedProjectId}/issues`, {
         method: 'POST',
         body: JSON.stringify(body),
       }),
     onSuccess: (result) => {
-      queryClient.invalidateQueries({ queryKey: ['issues', projectId] });
+      queryClient.invalidateQueries({ queryKey: ['issues', selectedProjectId] });
       queryClient.invalidateQueries({ queryKey: ['board'] });
       queryClient.invalidateQueries({ queryKey: ['projects'] });
       onCreated?.(result.issue);
@@ -91,21 +126,15 @@ export function CreateIssueModal({
     },
   });
 
-  const resolveAssigneeId = (): string | null => {
-    if (assigneeMode === 'automatic') return null;
-    if (assigneeMode === 'me') return user?.id ?? null;
-    return assigneeId || null;
-  };
-
   const handleCreate = () => {
     const trimmed = summary.trim();
-    if (!trimmed || !issueTypeId) return;
+    if (!trimmed || !issueTypeId || !selectedProjectId) return;
     createMutation.mutate({
       summary: trimmed,
       description: normalizeEditorHtml(description) || undefined,
       issueTypeId,
       priority,
-      assigneeId: resolveAssigneeId(),
+      assigneeId: assigneeId || null,
       statusId: initialStatusId,
     });
   };
@@ -114,6 +143,10 @@ export function CreateIssueModal({
     onClose();
     resetForm();
     setCreateAnother(false);
+  };
+
+  const handleAssignToMe = () => {
+    if (user?.id) setAssigneeId(user.id);
   };
 
   return (
@@ -139,7 +172,9 @@ export function CreateIssueModal({
             </Button>
             <Button
               onClick={handleCreate}
-              disabled={!summary.trim() || !issueTypeId || createMutation.isPending}
+              disabled={
+                !summary.trim() || !issueTypeId || !selectedProjectId || createMutation.isPending
+              }
             >
               Create
             </Button>
@@ -147,28 +182,50 @@ export function CreateIssueModal({
         </>
       }
     >
-      <div className="space-y-4">
-        <div>
+      <div className="grid grid-cols-12 gap-4">
+        <div className="col-span-6">
           <Label>
             Project <span className="text-red-500">*</span>
           </Label>
-          <Input value={project ? `${project.name} (${project.key})` : 'Loading...'} disabled />
-        </div>
-
-        <div>
-          <Label>
-            Issue type <span className="text-red-500">*</span>
-          </Label>
-          <Select value={issueTypeId} onChange={(e) => setIssueTypeId(e.target.value)}>
-            {issueTypes.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
+          <Select
+            value={selectedProjectId}
+            onChange={(e) => handleProjectChange(e.target.value)}
+            disabled={projects.length === 0}
+          >
+            {projects.length === 0 ? (
+              <option value="">No projects available</option>
+            ) : (
+              projects.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name} ({p.key})
+                </option>
+              ))
+            )}
           </Select>
         </div>
 
-        <div>
+        <div className="col-span-4">
+          <Label>
+            Issue type <span className="text-red-500">*</span>
+          </Label>
+          <Select
+            value={issueTypeId}
+            onChange={(e) => setIssueTypeId(e.target.value)}
+            disabled={issueTypes.length === 0}
+          >
+            {issueTypes.length === 0 ? (
+              <option value="">Loading...</option>
+            ) : (
+              issueTypes.map((t) => (
+                <option key={t.id} value={t.id}>
+                  {t.name}
+                </option>
+              ))
+            )}
+          </Select>
+        </div>
+
+        <div className="col-span-12">
           <Label>
             Summary <span className="text-red-500">*</span>
           </Label>
@@ -180,59 +237,66 @@ export function CreateIssueModal({
           />
         </div>
 
-        <div>
+        <div className="col-span-12">
+          <Label>Description</Label>
+          <RichTextEditor value={description} onChange={setDescription} minHeight="180px" />
+        </div>
+
+        <div className="col-span-12">
           <Label>Epic Link</Label>
           <Input value="Coming soon" disabled className="bg-jira-gray-50 text-jira-gray-500" />
         </div>
 
-        <div>
+        <div className="col-span-12">
           <Label>Attachment</Label>
           <div className="flex items-center justify-center rounded border-2 border-dashed border-jira-gray-200 bg-jira-gray-50 px-4 py-6 text-sm text-jira-gray-500">
             Attachments — coming soon
           </div>
         </div>
 
-        <div className="grid grid-cols-2 gap-4">
-          <div>
-            <Label>Start date</Label>
-            <Input type="date" disabled className="bg-jira-gray-50 text-jira-gray-500" />
-          </div>
-          <div>
-            <Label>Due date</Label>
-            <Input type="date" disabled className="bg-jira-gray-50 text-jira-gray-500" />
-          </div>
-        </div>
-
-        <div>
-          <Label>Description</Label>
-          <RichTextEditor value={description} onChange={setDescription} minHeight="180px" />
-        </div>
-
-        <div>
-          <Label>Assignee</Label>
-          <div className="space-y-2">
+        <div className="col-span-12">
+          <div className="w-1/2 pr-2">
+            <Label>Target version</Label>
             <Select
-              value={assigneeMode}
-              onChange={(e) => setAssigneeMode(e.target.value as 'automatic' | 'me' | 'member')}
+              value={targetVersion}
+              onChange={(e) => setTargetVersion(e.target.value)}
+              disabled
+              className="bg-jira-gray-50 text-jira-gray-500"
             >
-              <option value="automatic">Automatic</option>
-              <option value="me">Assign to me</option>
-              <option value="member">Select assignee</option>
+              <option value="">Coming soon</option>
             </Select>
-            {assigneeMode === 'member' && (
-              <Select value={assigneeId} onChange={(e) => setAssigneeId(e.target.value)}>
-                <option value="">Choose assignee</option>
-                {members.map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.name}
-                  </option>
-                ))}
-              </Select>
-            )}
           </div>
         </div>
 
-        <div>
+        <div className="col-span-6">
+          <Label>Assignee</Label>
+          <div className="flex items-center gap-2">
+            <Select
+              value={assigneeId}
+              onChange={(e) => setAssigneeId(e.target.value)}
+              className="min-w-0 flex-1"
+            >
+              <option value="">Automatic</option>
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name}
+                </option>
+              ))}
+            </Select>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              className="shrink-0 whitespace-nowrap"
+              onClick={handleAssignToMe}
+              disabled={!user}
+            >
+              Assign to me
+            </Button>
+          </div>
+        </div>
+
+        <div className="col-span-3">
           <Label>Priority</Label>
           <Select value={priority} onChange={(e) => setPriority(e.target.value as Priority)}>
             <option value="low">Low</option>

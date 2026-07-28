@@ -61,7 +61,7 @@ export function BoardColumnComponent({
             type="text"
             value={editName}
             onChange={(e) => setEditName(e.target.value)}
-            className="min-w-0 flex-1 rounded border border-jira-blue bg-white px-1.5 py-0.5 text-xs font-semibold uppercase outline-none"
+            className="min-w-0 flex-1 rounded border border-jira-blue bg-jira-surface px-1.5 py-0.5 text-xs font-semibold uppercase outline-none"
             onKeyDown={(e) => {
               if (e.key === 'Enter') commitRename();
               if (e.key === 'Escape') {
@@ -145,7 +145,7 @@ function QuickCreateInput({
     <input
       type="text"
       placeholder="+ Create issue"
-      className="w-full rounded border border-dashed border-jira-gray-300 bg-white px-2 py-1.5 text-sm outline-none focus:border-jira-blue"
+      className="w-full rounded border border-dashed border-jira-gray-300 bg-jira-surface px-2 py-1.5 text-sm outline-none focus:border-jira-blue"
       onKeyDown={(e) => {
         if (e.key === 'Enter') {
           const input = e.currentTarget;

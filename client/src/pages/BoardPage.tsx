@@ -21,7 +21,6 @@ import { AddColumnGhost } from '../components/board/AddColumnGhost';
 import { columnSortableId, SortableBoardColumn } from '../components/board/SortableBoardColumn';
 import { IssueCard } from '../components/board/IssueCard';
 import { IssueDetailDrawer } from '../components/issues/IssueDetailDrawer';
-import { CreateIssueModal } from '../components/issues/CreateIssueModal';
 import { IssueLink } from '../components/issues/IssueLink';
 import { Button } from '../components/ui/Button';
 import { Input, Label } from '../components/ui/Input';
@@ -43,7 +42,6 @@ export function BoardPage() {
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
   const [activeIssue, setActiveIssue] = useState<Issue | null>(null);
   const [sprintModalOpen, setSprintModalOpen] = useState(false);
-  const [createModalOpen, setCreateModalOpen] = useState(false);
   const [sprintName, setSprintName] = useState('');
   const [isEditMode, setIsEditMode] = useState(false);
 
@@ -226,15 +224,12 @@ export function BoardPage() {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex items-center justify-between border-b border-jira-gray-200 bg-white px-4 py-3">
+      <div className="flex items-center justify-between border-b border-jira-gray-200 bg-jira-surface px-4 py-3">
         <div>
           <h1 className="text-lg font-semibold">{board.name}</h1>
           <p className="text-xs text-jira-gray-500 capitalize">{board.type} board</p>
         </div>
         <div className="flex items-center gap-2">
-          <Button size="sm" onClick={() => setCreateModalOpen(true)}>
-            Create
-          </Button>
           {board.type === 'kanban' && (
             <Button
               size="sm"
@@ -260,7 +255,7 @@ export function BoardPage() {
 
       <div className="flex flex-1 overflow-hidden">
         {board.type === 'scrum' && (
-          <div className="w-64 shrink-0 overflow-y-auto border-r border-jira-gray-200 bg-white p-3">
+          <div className="w-64 shrink-0 overflow-y-auto border-r border-jira-gray-200 bg-jira-surface p-3">
             <h3 className="mb-2 text-xs font-semibold uppercase text-jira-gray-500">Backlog</h3>
             <div className="space-y-2">
               {(board.backlogIssues ?? []).map((issue) => (
@@ -333,18 +328,11 @@ export function BoardPage() {
       </div>
 
       {projectId && (
-        <>
-          <IssueDetailDrawer
-            issueKey={selectedKey}
-            projectId={projectId}
-            onClose={() => setSelectedKey(null)}
-          />
-          <CreateIssueModal
-            open={createModalOpen}
-            onClose={() => setCreateModalOpen(false)}
-            projectId={projectId}
-          />
-        </>
+        <IssueDetailDrawer
+          issueKey={selectedKey}
+          projectId={projectId}
+          onClose={() => setSelectedKey(null)}
+        />
       )}
 
       <Modal

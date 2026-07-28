@@ -80,7 +80,17 @@ router.get('/:id', async (req: AuthRequest, res, next) => {
           },
         },
         members: {
-          include: { user: { select: { id: true, name: true, email: true, avatarUrl: true } } },
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+                avatarUrl: true,
+                isSystemAdmin: true,
+              },
+            },
+          },
         },
       },
     });
@@ -125,7 +135,17 @@ router.post('/:id/members', async (req: AuthRequest, res, next) => {
         role: body.role as ProjectRole,
       },
       update: { role: body.role as ProjectRole },
-      include: { user: { select: { id: true, name: true, email: true, avatarUrl: true } } },
+      include: {
+        user: {
+          select: {
+            id: true,
+            name: true,
+            email: true,
+            avatarUrl: true,
+            isSystemAdmin: true,
+          },
+        },
+      },
     });
 
     res.status(201).json({ member });

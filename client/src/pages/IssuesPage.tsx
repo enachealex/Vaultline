@@ -5,16 +5,13 @@ import { api } from '../lib/api';
 import { Issue, ProjectDetail } from '../types';
 import { Badge } from '../components/ui/Badge';
 import { Avatar } from '../components/ui/Avatar';
-import { Button } from '../components/ui/Button';
 import { Select, Label } from '../components/ui/Input';
 import { IssueDetailDrawer } from '../components/issues/IssueDetailDrawer';
-import { CreateIssueModal } from '../components/issues/CreateIssueModal';
 import { IssueLink } from '../components/issues/IssueLink';
 
 export function IssuesPage() {
   const { projectId } = useParams<{ projectId: string }>();
   const [selectedKey, setSelectedKey] = useState<string | null>(null);
-  const [createModalOpen, setCreateModalOpen] = useState(false);
   const [statusFilter, setStatusFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
 
@@ -43,7 +40,6 @@ export function IssuesPage() {
       <div className="mb-4 flex items-center justify-between">
         <h1 className="text-xl font-semibold">Issues</h1>
         <div className="flex items-end gap-3">
-          <Button onClick={() => setCreateModalOpen(true)}>Create</Button>
           <div>
             <Label>Status</Label>
             <Select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="w-36">
@@ -69,7 +65,7 @@ export function IssuesPage() {
         </div>
       </div>
 
-      <div className="overflow-hidden rounded-lg border border-jira-gray-200 bg-white">
+      <div className="overflow-hidden rounded-lg border border-jira-gray-200 bg-jira-surface">
         <table className="w-full text-sm">
           <thead className="border-b border-jira-gray-200 bg-jira-gray-50">
             <tr>
@@ -142,18 +138,11 @@ export function IssuesPage() {
       </div>
 
       {projectId && (
-        <>
-          <IssueDetailDrawer
-            issueKey={selectedKey}
-            projectId={projectId}
-            onClose={() => setSelectedKey(null)}
-          />
-          <CreateIssueModal
-            open={createModalOpen}
-            onClose={() => setCreateModalOpen(false)}
-            projectId={projectId}
-          />
-        </>
+        <IssueDetailDrawer
+          issueKey={selectedKey}
+          projectId={projectId}
+          onClose={() => setSelectedKey(null)}
+        />
       )}
     </div>
   );

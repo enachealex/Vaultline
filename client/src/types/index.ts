@@ -7,6 +7,7 @@ export interface User {
   email: string;
   name: string;
   avatarUrl?: string | null;
+  isSystemAdmin: boolean;
 }
 
 export interface Project {
@@ -49,12 +50,29 @@ export interface IssueType {
   workflow?: { id: string; name: string };
 }
 
+export interface CommentReactionGroup {
+  emoji: string;
+  count: number;
+  reacted: boolean;
+  users: Array<{ id: string; name: string }>;
+}
+
+export interface CommentReads {
+  count: number;
+  users: Array<{ id: string; name: string }>;
+}
+
 export interface Comment {
   id: string;
   body: string;
   createdAt: string;
+  updatedAt?: string;
   user: User;
+  reactions: CommentReactionGroup[];
+  reads: CommentReads;
 }
+
+export const REACTION_EMOJIS = ['👍', '❤️', '😄', '🎉', '👀'] as const;
 
 export interface Sprint {
   id: string;

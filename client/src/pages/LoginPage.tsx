@@ -1,5 +1,5 @@
 import { FormEvent, useState } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { Button } from '../components/ui/Button';
 import { Input, Label } from '../components/ui/Input';
@@ -28,7 +28,7 @@ export function LoginPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-jira-gray-50">
-      <div className="w-full max-w-sm rounded-lg bg-white p-8 shadow">
+      <div className="w-full max-w-sm rounded-lg bg-jira-surface p-8 shadow">
         <div className="mb-6 text-center">
           <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded bg-jira-blue text-xl font-bold text-white">
             V
@@ -56,10 +56,7 @@ export function LoginPage() {
           </Button>
         </form>
         <p className="mt-4 text-center text-sm text-jira-gray-500">
-          No account?{' '}
-          <Link to="/register" className="text-jira-blue hover:underline">
-            Register
-          </Link>
+          Accounts are created by a Vaultline administrator.
         </p>
       </div>
     </div>

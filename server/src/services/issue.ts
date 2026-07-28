@@ -3,6 +3,7 @@ import { prisma } from '../lib/prisma.js';
 import { AppError } from '../lib/errors.js';
 import { validateTransition } from './workflow.js';
 import { ensureProjectAccess } from './project.js';
+import { commentInclude } from './comment.js';
 
 export async function createIssue(
   projectId: string,
@@ -113,10 +114,14 @@ export async function updateIssue(
 export const issueInclude = {
   issueType: true,
   status: true,
-  reporter: { select: { id: true, name: true, email: true, avatarUrl: true } },
-  assignee: { select: { id: true, name: true, email: true, avatarUrl: true } },
+  reporter: {
+    select: { id: true, name: true, email: true, avatarUrl: true, isSystemAdmin: true },
+  },
+  assignee: {
+    select: { id: true, name: true, email: true, avatarUrl: true, isSystemAdmin: true },
+  },
   comments: {
-    include: { user: { select: { id: true, name: true, email: true, avatarUrl: true } } },
+    include: commentInclude,
     orderBy: { createdAt: 'asc' as const },
   },
   sprint: true,

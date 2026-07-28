@@ -1,9 +1,11 @@
-import { useEffect } from 'react';
+import { useEffect, useReducer, useRef } from 'react';
 import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
 import Placeholder from '@tiptap/extension-placeholder';
+import CodeBlock from '@tiptap/extension-code-block';
 import { toEditorHtml } from '../../lib/richText';
+import { CODE_LANGUAGES } from '../../lib/codeHighlight';
 
 interface RichTextEditorProps {
   value: string;
@@ -50,34 +52,65 @@ export function RichTextEditor({
   minHeight = '160px',
   autoFocus = false,
 }: RichTextEditorProps) {
+  const [, rerender] = useReducer((n: number) => n + 1, 0);
+  const containerRef = useRef<HTMLDivElement>(null);
+  // Track last HTML we emitted so external sync does not fight the editor.
+  const lastEmittedHtml = useRef<string | null>(null);
+
   const editor = useEditor({
     extensions: [
       StarterKit.configure({
         heading: { levels: [1, 2, 3] },
         underline: false,
+        // Disable built-in code block so we can use a single CodeBlock with language attrs.
+        codeBlock: false,
         bulletList: { keepMarks: true, keepAttributes: false },
         orderedList: { keepMarks: true, keepAttributes: false },
       }),
       Underline,
       Placeholder.configure({ placeholder }),
+      // Plain CodeBlock (not Lowlight): language support without decoration crashes in the editor.
+      // Syntax coloring is applied on read-only display via highlightCodeBlocks.
+      CodeBlock.configure({
+        defaultLanguage: 'plaintext',
+        HTMLAttributes: {
+          class: 'hljs',
+        },
+      }),
     ],
     content: toEditorHtml(value),
     autofocus: autoFocus ? 'end' : false,
     onUpdate: ({ editor: ed }) => {
-      onChange(ed.getHTML());
+      const html = ed.getHTML();
+      lastEmittedHtml.current = html;
+      onChange(html);
     },
-    onBlur: ({ editor: ed }) => {
-      onBlur?.(ed.getHTML());
+    onBlur: ({ editor: ed, event }) => {
+      const next = event.relatedTarget as Node | null;
+      // Keep editing when focus moves to toolbar controls (e.g. language <select>).
+      if (next && containerRef.current?.contains(next)) {
+        return;
+      }
+      const html = ed.getHTML();
+      lastEmittedHtml.current = html;
+      onBlur?.(html);
+    },
+    onSelectionUpdate: () => {
+      rerender();
     },
     editorProps: {
       attributes: {
-        class: 'prose-jira min-h-[120px] px-3 py-2 text-sm outline-none',
+        class: 'prose-jira min-h-[120px] min-w-0 max-w-full px-3 py-2 text-sm outline-none',
       },
     },
   });
 
   useEffect(() => {
     if (!editor) return;
+    // Avoid clobbering the document while the user is typing or using the toolbar.
+    if (editor.isFocused) return;
+    if (lastEmittedHtml.current !== null && value === lastEmittedHtml.current) return;
+
     const next = toEditorHtml(value);
     const current = editor.getHTML();
     if (next !== current) {
@@ -87,9 +120,16 @@ export function RichTextEditor({
 
   if (!editor) return null;
 
+  const inCodeBlock = editor.isActive('codeBlock');
+  const currentLanguage =
+    (editor.getAttributes('codeBlock').language as string | null) || 'plaintext';
+
   return (
-    <div className="overflow-hidden rounded border border-jira-gray-200 bg-white focus-within:border-jira-blue focus-within:ring-1 focus-within:ring-jira-blue">
-      <div className="flex flex-wrap gap-0.5 border-b border-jira-gray-200 bg-jira-gray-50 px-2 py-1">
+    <div
+      ref={containerRef}
+      className="min-w-0 max-w-full overflow-hidden rounded border border-jira-gray-200 bg-jira-surface focus-within:border-jira-blue focus-within:ring-1 focus-within:ring-jira-blue"
+    >
+      <div className="flex flex-wrap items-center gap-0.5 border-b border-jira-gray-200 bg-jira-gray-50 px-2 py-1">
         <ToolbarButton
           title="Bold"
           active={editor.isActive('bold')}
@@ -148,8 +188,36 @@ export function RichTextEditor({
         >
           1. List
         </ToolbarButton>
+        <span className="mx-1 w-px self-stretch bg-jira-gray-200" />
+        <ToolbarButton
+          title="Code block"
+          active={inCodeBlock}
+          onClick={() =>
+            editor.chain().focus().toggleCodeBlock({ language: currentLanguage || 'plaintext' }).run()
+          }
+        >
+          {'</>'}
+        </ToolbarButton>
+        {inCodeBlock && (
+          <select
+            title="Code language"
+            aria-label="Code language"
+            value={CODE_LANGUAGES.some((l) => l.value === currentLanguage) ? currentLanguage : 'plaintext'}
+            onChange={(e) => {
+              const language = e.target.value;
+              editor.chain().focus().updateAttributes('codeBlock', { language }).run();
+            }}
+            className="ml-1 rounded border border-jira-gray-200 bg-jira-surface px-1.5 py-0.5 text-xs text-jira-gray-700 outline-none focus:border-jira-blue"
+          >
+            {CODE_LANGUAGES.map((lang) => (
+              <option key={lang.value} value={lang.value}>
+                {lang.label}
+              </option>
+            ))}
+          </select>
+        )}
       </div>
-      <div style={{ minHeight }}>
+      <div className="min-w-0 max-w-full overflow-x-auto" style={{ minHeight }}>
         <EditorContent editor={editor} />
       </div>
     </div>

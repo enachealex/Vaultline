@@ -45,7 +45,7 @@ export function ProjectsPage() {
       {isLoading ? (
         <p className="text-jira-gray-500">Loading projects...</p>
       ) : projects.length === 0 ? (
-        <div className="rounded-lg border border-dashed border-jira-gray-200 bg-white p-12 text-center">
+        <div className="rounded-lg border border-dashed border-jira-gray-200 bg-jira-surface p-12 text-center">
           <p className="mb-4 text-jira-gray-500">No projects yet. Create your first project to get started.</p>
           <Button onClick={() => setOpen(true)}>Create project</Button>
         </div>
@@ -55,7 +55,7 @@ export function ProjectsPage() {
             <button
               key={project.id}
               onClick={() => navigate(`/projects/${project.id}/board`)}
-              className="rounded-lg border border-jira-gray-200 bg-white p-4 text-left shadow-sm transition hover:border-jira-blue hover:shadow"
+              className="rounded-lg border border-jira-gray-200 bg-jira-surface p-4 text-left shadow-sm transition hover:border-jira-blue hover:shadow"
             >
               <div className="mb-2 flex items-center gap-2">
                 <span className="rounded bg-jira-blue-light px-2 py-0.5 text-xs font-bold text-jira-blue">

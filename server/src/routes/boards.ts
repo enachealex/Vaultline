@@ -6,6 +6,7 @@ import { AppError } from '../lib/errors.js';
 import { AuthRequest } from '../lib/auth.js';
 import { ensureProjectAccess } from '../services/project.js';
 import { issueInclude } from '../services/issue.js';
+import { serializeIssueComments } from '../services/comment.js';
 import { param } from '../lib/params.js';
 
 const projectRouter = Router({ mergeParams: true });
@@ -131,10 +132,21 @@ projectRouter.get('/:boardId', async (req: AuthRequest, res, next) => {
 
     const columns = board.columns.map((col) => ({
       ...col,
-      issues: issues.filter((i) => i.statusId === col.statusId),
+      issues: issues
+        .filter((i) => i.statusId === col.statusId)
+        .map((issue) => serializeIssueComments(issue, req.user!.userId)),
     }));
 
-    res.json({ board: { ...board, columns, activeSprint, backlogIssues } });
+    res.json({
+      board: {
+        ...board,
+        columns,
+        activeSprint,
+        backlogIssues: backlogIssues.map((issue) =>
+          serializeIssueComments(issue, req.user!.userId)
+        ),
+      },
+    });
   } catch (err) {
     next(err);
   }

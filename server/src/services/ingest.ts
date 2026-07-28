@@ -1,6 +1,5 @@
 import { prisma } from '../lib/prisma.js';
 import { AppError } from '../lib/errors.js';
-import { hashPassword } from '../lib/auth.js';
 import { createIssue } from './issue.js';
 
 export const SYSTEM_USER_EMAIL = 'system@vaultline.com';
@@ -57,7 +56,18 @@ export async function ensureSystemReporter(projectId: string) {
       data: {
         email: SYSTEM_USER_EMAIL,
         name: 'System',
-        passwordHash: await hashPassword(`system-${projectId}`),
+        passwordHash: null,
+        isActive: false,
+        isSystemAdmin: false,
+      },
+    });
+  } else if (user.isActive || user.isSystemAdmin || user.passwordHash) {
+    user = await prisma.user.update({
+      where: { id: user.id },
+      data: {
+        passwordHash: null,
+        isActive: false,
+        isSystemAdmin: false,
       },
     });
   }

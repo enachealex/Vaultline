@@ -3,7 +3,6 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from '../../lib/api';
 import { Issue, Priority, ProjectDetail } from '../../types';
 import { Button } from '../ui/Button';
-import { Avatar } from '../ui/Avatar';
 import { Textarea, Input } from '../ui/Input';
 import { normalizeEditorHtml } from '../../lib/richText';
 import { RichTextEditor } from './RichTextEditor';
@@ -11,6 +10,7 @@ import { RichTextContent } from './RichTextContent';
 import { IssueLink } from './IssueLink';
 import { IssueMetadataBlock } from './IssueMetadataBlock';
 import { IssueSidebar } from './IssueSidebar';
+import { CommentItem } from './CommentItem';
 
 interface IssueDetailDrawerProps {
   issueKey: string | null;
@@ -64,16 +64,42 @@ export function IssueDetailDrawer({ issueKey, projectId, onClose }: IssueDetailD
   if (!issueKey) return null;
 
   const currentSummary = issue ? (summary || issue.summary) : '';
-  const currentDescription = issue ? (description || issue.description) : '';
+  const currentDescription = issue
+    ? isEditingDescription
+      ? description
+      : description || issue.description
+    : '';
+  const descriptionChanged = issue
+    ? normalizeEditorHtml(currentDescription) !== (issue.description || '')
+    : false;
 
-  const handleDescriptionBlur = (html: string) => {
+  const startEditingDescription = () => {
     if (!issue) return;
-    const normalized = normalizeEditorHtml(html);
-    if (normalized !== issue.description) {
-      updateMutation.mutate({ description: normalized });
-    } else {
-      setDescription('');
+    setDescription(issue.description || '');
+    setIsEditingDescription(true);
+  };
+
+  const cancelEditingDescription = () => {
+    setDescription('');
+    setIsEditingDescription(false);
+  };
+
+  const saveDescription = () => {
+    if (!issue) return;
+    const normalized = normalizeEditorHtml(description);
+    if (normalized !== (issue.description || '')) {
+      updateMutation.mutate(
+        { description: normalized },
+        {
+          onSuccess: () => {
+            setDescription('');
+            setIsEditingDescription(false);
+          },
+        },
+      );
+      return;
     }
+    setDescription('');
     setIsEditingDescription(false);
   };
 
@@ -90,7 +116,7 @@ export function IssueDetailDrawer({ issueKey, projectId, onClose }: IssueDetailD
   return (
     <div className="fixed inset-0 z-40 flex justify-end">
       <div className="absolute inset-0 bg-black/30" onClick={onClose} />
-      <div className="relative z-10 flex h-full w-full max-w-4xl flex-col bg-white shadow-xl">
+      <div className="relative z-10 flex h-full w-full max-w-4xl flex-col bg-jira-surface shadow-xl">
         <div className="flex shrink-0 items-center justify-between gap-4 border-b border-jira-gray-200 px-4 py-3">
           <div className="flex min-w-0 flex-1 items-center gap-3">
             <span className="shrink-0 rounded bg-jira-gray-100 px-2 py-0.5 text-xs font-semibold text-jira-blue">
@@ -116,7 +142,7 @@ export function IssueDetailDrawer({ issueKey, projectId, onClose }: IssueDetailD
                 variant={isEditMode ? 'primary' : 'secondary'}
                 onClick={() => {
                   setIsEditMode((v) => !v);
-                  setIsEditingDescription(false);
+                  cancelEditingDescription();
                 }}
               >
                 {isEditMode ? 'Done' : 'Edit'}
@@ -159,18 +185,36 @@ export function IssueDetailDrawer({ issueKey, projectId, onClose }: IssueDetailD
               <div className="mb-6">
                 <h3 className="mb-2 text-sm font-semibold uppercase text-jira-gray-500">Description</h3>
                 {isEditingDescription ? (
-                  <RichTextEditor
-                    value={currentDescription}
-                    onChange={setDescription}
-                    onBlur={handleDescriptionBlur}
-                    autoFocus
-                  />
+                  <div>
+                    <RichTextEditor
+                      value={description}
+                      onChange={setDescription}
+                      autoFocus
+                    />
+                    <div className="mt-2 flex items-center gap-2">
+                      <Button
+                        size="sm"
+                        onClick={saveDescription}
+                        disabled={!descriptionChanged || updateMutation.isPending}
+                      >
+                        {updateMutation.isPending ? 'Saving...' : 'Save'}
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        onClick={cancelEditingDescription}
+                        disabled={updateMutation.isPending}
+                      >
+                        Cancel
+                      </Button>
+                    </div>
+                  </div>
                 ) : (
                   <div
                     role="button"
                     tabIndex={0}
-                    onClick={() => setIsEditingDescription(true)}
-                    onKeyDown={(e) => e.key === 'Enter' && setIsEditingDescription(true)}
+                    onClick={startEditingDescription}
+                    onKeyDown={(e) => e.key === 'Enter' && startEditingDescription()}
                     className="min-h-[80px] cursor-text rounded border border-transparent px-2 py-1 hover:border-jira-gray-200 hover:bg-jira-gray-50"
                   >
                     <RichTextContent html={currentDescription} />
@@ -182,16 +226,7 @@ export function IssueDetailDrawer({ issueKey, projectId, onClose }: IssueDetailD
                 <h3 className="mb-3 text-sm font-semibold uppercase text-jira-gray-500">Comments</h3>
                 <div className="space-y-3">
                   {issue.comments.map((c) => (
-                    <div key={c.id} className="rounded border border-jira-gray-200 p-3">
-                      <div className="mb-1 flex items-center gap-2">
-                        <Avatar name={c.user.name} size="sm" />
-                        <span className="text-sm font-medium">{c.user.name}</span>
-                        <span className="text-xs text-jira-gray-500">
-                          {new Date(c.createdAt).toLocaleString()}
-                        </span>
-                      </div>
-                      <p className="text-sm whitespace-pre-wrap">{c.body}</p>
-                    </div>
+                    <CommentItem key={c.id} comment={c} issueKey={issue.key} />
                   ))}
                 </div>
                 <div className="mt-3 flex gap-2">
@@ -217,6 +252,7 @@ export function IssueDetailDrawer({ issueKey, projectId, onClose }: IssueDetailD
               isEditMode={isEditMode}
               members={members}
               onAssigneeChange={(assigneeId) => updateMutation.mutate({ assigneeId })}
+              isAssigning={updateMutation.isPending}
             />
           </div>
         )}

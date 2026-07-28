@@ -119,7 +119,7 @@ export function SettingsPage() {
               Add type
             </Button>
           </div>
-          <div className="rounded border border-jira-gray-200 bg-white">
+          <div className="rounded border border-jira-gray-200 bg-jira-surface">
             {project.issueTypes.map((type: IssueType) => (
               <div key={type.id} className="flex items-center justify-between border-b border-jira-gray-100 px-4 py-3 last:border-0">
                 <div>
@@ -153,7 +153,7 @@ export function SettingsPage() {
           </div>
 
           <h3 className="mb-2 text-sm font-semibold text-jira-gray-500">Transition matrix</h3>
-          <div className="overflow-x-auto rounded border border-jira-gray-200 bg-white">
+          <div className="overflow-x-auto rounded border border-jira-gray-200 bg-jira-surface">
             <table className="text-sm">
               <thead>
                 <tr className="bg-jira-gray-50">
@@ -215,7 +215,7 @@ export function SettingsPage() {
               Add member
             </Button>
           </div>
-          <div className="rounded border border-jira-gray-200 bg-white">
+          <div className="rounded border border-jira-gray-200 bg-jira-surface">
             {project.members.map((m) => (
               <div key={m.id} className="flex items-center justify-between border-b border-jira-gray-100 px-4 py-3 last:border-0">
                 <div>

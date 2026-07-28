@@ -6,6 +6,16 @@ import { AppError } from '../lib/errors.js';
 import { AuthRequest } from '../lib/auth.js';
 import { ensureProjectAccess } from '../services/project.js';
 import { createIssue, updateIssue, issueInclude } from '../services/issue.js';
+import {
+  ALLOWED_REACTION_EMOJIS,
+  commentInclude,
+  deleteComment,
+  markCommentRead,
+  serializeComment,
+  serializeIssueComments,
+  toggleCommentReaction,
+  updateComment,
+} from '../services/comment.js';
 import { param } from '../lib/params.js';
 
 const projectRouter = Router({ mergeParams: true });
@@ -34,6 +44,10 @@ const commentSchema = z.object({
   body: z.string().min(1).max(5000),
 });
 
+const reactionSchema = z.object({
+  emoji: z.enum(ALLOWED_REACTION_EMOJIS as unknown as [string, ...string[]]),
+});
+
 projectRouter.get('/', async (req: AuthRequest, res, next) => {
   try {
     const projectId = param(req.params.id);
@@ -53,7 +67,9 @@ projectRouter.get('/', async (req: AuthRequest, res, next) => {
       orderBy: { number: 'desc' },
     });
 
-    res.json({ issues });
+    res.json({
+      issues: issues.map((issue) => serializeIssueComments(issue, req.user!.userId)),
+    });
   } catch (err) {
     next(err);
   }
@@ -67,7 +83,7 @@ projectRouter.post('/', async (req: AuthRequest, res, next) => {
       ...body,
       priority: body.priority as Priority | undefined,
     });
-    res.status(201).json({ issue });
+    res.status(201).json({ issue: serializeIssueComments(issue, req.user!.userId) });
   } catch (err) {
     next(err);
   }
@@ -83,7 +99,7 @@ issueRouter.get('/:key', async (req: AuthRequest, res, next) => {
       throw new AppError(404, 'ISSUE_NOT_FOUND', 'Issue not found');
     }
     await ensureProjectAccess(issue.projectId, req.user!.userId);
-    res.json({ issue });
+    res.json({ issue: serializeIssueComments(issue, req.user!.userId) });
   } catch (err) {
     next(err);
   }
@@ -97,7 +113,7 @@ issueRouter.patch('/:key', async (req: AuthRequest, res, next) => {
     }
     const body = updateIssueSchema.parse(req.body);
     const updated = await updateIssue(issue.id, req.user!.userId, body);
-    res.json({ issue: updated });
+    res.json({ issue: serializeIssueComments(updated, req.user!.userId) });
   } catch (err) {
     next(err);
   }
@@ -118,10 +134,62 @@ issueRouter.post('/:key/comments', async (req: AuthRequest, res, next) => {
         userId: req.user!.userId,
         body: body.body,
       },
-      include: { user: { select: { id: true, name: true, email: true, avatarUrl: true } } },
+      include: commentInclude,
     });
 
-    res.status(201).json({ comment });
+    res.status(201).json({ comment: serializeComment(comment, req.user!.userId) });
+  } catch (err) {
+    next(err);
+  }
+});
+
+issueRouter.patch('/:key/comments/:commentId', async (req: AuthRequest, res, next) => {
+  try {
+    const body = commentSchema.parse(req.body);
+    const comment = await updateComment(
+      param(req.params.key),
+      param(req.params.commentId),
+      req.user!.userId,
+      body.body
+    );
+    res.json({ comment });
+  } catch (err) {
+    next(err);
+  }
+});
+
+issueRouter.delete('/:key/comments/:commentId', async (req: AuthRequest, res, next) => {
+  try {
+    await deleteComment(param(req.params.key), param(req.params.commentId), req.user!.userId);
+    res.status(204).send();
+  } catch (err) {
+    next(err);
+  }
+});
+
+issueRouter.post('/:key/comments/:commentId/reactions', async (req: AuthRequest, res, next) => {
+  try {
+    const body = reactionSchema.parse(req.body);
+    const comment = await toggleCommentReaction(
+      param(req.params.key),
+      param(req.params.commentId),
+      req.user!.userId,
+      body.emoji
+    );
+    res.json({ comment });
+  } catch (err) {
+    next(err);
+  }
+});
+
+issueRouter.post('/:key/comments/:commentId/read', async (req: AuthRequest, res, next) => {
+  try {
+    const comment = await markCommentRead(
+      param(req.params.key),
+      param(req.params.commentId),
+      req.user!.userId
+    );
+    res.json({ comment });
   } catch (err) {
     next(err);
   }

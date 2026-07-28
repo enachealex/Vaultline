@@ -35,7 +35,7 @@ export function IssueCard({ issue, onClick, draggable = true }: IssueCardProps) 
       {...(draggable ? listeners : {})}
       {...(draggable ? attributes : {})}
       onClick={onClick}
-      className={`rounded border border-jira-gray-200 bg-white p-3 shadow-sm transition hover:border-jira-blue ${draggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`}
+      className={`rounded border border-jira-gray-200 bg-jira-surface p-3 shadow-sm transition hover:border-jira-blue ${draggable ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'}`}
     >
       <div className="mb-1 flex items-center justify-between">
         <IssueLink

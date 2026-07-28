@@ -19,7 +19,7 @@ export function AddColumnGhost({ onAdd, isPending }: AddColumnGhostProps) {
 
   if (isAdding) {
     return (
-      <div className="flex w-72 shrink-0 flex-col rounded-lg border-2 border-dashed border-jira-blue bg-white p-3">
+      <div className="flex w-72 shrink-0 flex-col rounded-lg border-2 border-dashed border-jira-blue bg-jira-surface p-3">
         <input
           autoFocus
           type="text"
@@ -50,7 +50,7 @@ export function AddColumnGhost({ onAdd, isPending }: AddColumnGhostProps) {
     <button
       type="button"
       onClick={() => setIsAdding(true)}
-      className="flex w-72 shrink-0 items-center justify-center rounded-lg border-2 border-dashed border-jira-gray-300 bg-jira-gray-50 text-jira-gray-400 transition hover:border-jira-blue hover:bg-white hover:text-jira-blue"
+      className="flex w-72 shrink-0 items-center justify-center rounded-lg border-2 border-dashed border-jira-gray-300 bg-jira-gray-50 text-jira-gray-400 transition hover:border-jira-blue hover:bg-jira-surface hover:text-jira-blue"
       style={{ minHeight: 200 }}
       aria-label="Add column"
     >

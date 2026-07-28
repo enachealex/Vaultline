@@ -7,7 +7,7 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 
 const variants = {
   primary: 'bg-jira-blue hover:bg-jira-blue-dark text-white',
-  secondary: 'bg-white border border-jira-gray-200 text-jira-gray-900 hover:bg-jira-gray-50',
+  secondary: 'bg-jira-surface border border-jira-gray-200 text-jira-gray-900 hover:bg-jira-gray-50',
   ghost: 'bg-transparent text-jira-gray-700 hover:bg-jira-gray-100',
   danger: 'bg-red-600 hover:bg-red-700 text-white',
 };

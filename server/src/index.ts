@@ -1,6 +1,9 @@
 import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
+import { existsSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { requireAuth } from './lib/auth.js';
 import { errorHandler } from './middleware/errorHandler.js';
 import authRoutes from './routes/auth.js';
@@ -10,6 +13,7 @@ import issueTypeRoutes from './routes/issueTypes.js';
 import workflowRoutes from './routes/workflows.js';
 import { projectIssuesRouter, issueRouter } from './routes/issues.js';
 import { projectBoardsRouter, boardRouter } from './routes/boards.js';
+import adminUserRoutes from './routes/adminUsers.js';
 
 const app = express();
 const PORT = Number(process.env.PORT) || 4000;
@@ -35,6 +39,16 @@ app.use('/api/projects/:id/issues', projectIssuesRouter);
 app.use('/api/projects/:id/boards', projectBoardsRouter);
 app.use('/api/issues', issueRouter);
 app.use('/api/boards', boardRouter);
+app.use('/api/admin/users', adminUserRoutes);
+
+const clientDist = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../client/dist');
+
+if (process.env.NODE_ENV === 'production' && existsSync(clientDist)) {
+  app.use(express.static(clientDist));
+  app.get(/^(?!\/(?:api|auth|health)(?:\/|$)).*/, (_req, res) => {
+    res.sendFile(path.join(clientDist, 'index.html'));
+  });
+}
 
 app.use(errorHandler);
 
